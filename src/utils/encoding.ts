@@ -85,7 +85,7 @@ export function containsGarbledText(text: string): boolean {
  */
 export function scoreText(text: string): number {
   if (!text || text.length === 0) return 0
-  const validChars = text.match(/[\x20-\x7E\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || []
+  const validChars = text.match(/[\x20-\x7E\u4E00-\u9FFF\u3040-\x30FF\uAC00-\uD7AF]/g) || []
   let score = validChars.length / text.length
 
   const chineseChars = text.match(/[\u4E00-\u9FFF]/g) || []
@@ -104,6 +104,58 @@ export function scoreText(text: string): number {
 }
 
 /**
+ * 检测字节序列是否是合法 UTF-8 格式
+ *
+ * 关键作用：UTF-8 字节序列有严格的格式（每个字符 1/2/3/4 字节，开头字节指示长度，
+ * 后续字节以 10xxxxxx 开头）。GB18030 / GBK / Big5 都能"解码"任何 UTF-8 字节为
+ * 看起来合理的中文字符，但 UTF-8 字节能被严格验证。
+ *
+ * 这个函数在字节序列"碰巧"是合法 UTF-8 格式时返回 true，让 bestDecodingForBytes
+ * 能直接采用 UTF-8，而不会被 GB18030 的假中文骗过去。
+ */
+export function isValidUtf8Bytes(bytes: Uint8Array): boolean {
+  let i = 0
+  while (i < bytes.length) {
+    const b = bytes[i]
+    if (b < 0x80) {
+      // ASCII 单字节
+      i++
+    } else if ((b & 0xe0) === 0xc0) {
+      // 2 字节字符：110xxxxx 10xxxxxx
+      if (i + 1 >= bytes.length) return false
+      if ((bytes[i + 1] & 0xc0) !== 0x80) return false
+      const code = ((b & 0x1f) << 6) | (bytes[i + 1] & 0x3f)
+      if (code < 0x80) return false // 过短编码
+      i += 2
+    } else if ((b & 0xf0) === 0xe0) {
+      // 3 字节字符：1110xxxx 10xxxxxx 10xxxxxx
+      if (i + 2 >= bytes.length) return false
+      if ((bytes[i + 1] & 0xc0) !== 0x80) return false
+      if ((bytes[i + 2] & 0xc0) !== 0x80) return false
+      const code = ((b & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f)
+      if (code < 0x800) return false // 过短编码
+      // UTF-16 surrogate 范围 (D800-DFFF) 不应该出现在 UTF-8 里
+      if (code >= 0xd800 && code <= 0xdfff) return false
+      i += 3
+    } else if ((b & 0xf8) === 0xf0) {
+      // 4 字节字符：11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
+      if (i + 3 >= bytes.length) return false
+      if ((bytes[i + 1] & 0xc0) !== 0x80) return false
+      if ((bytes[i + 2] & 0xc0) !== 0x80) return false
+      if ((bytes[i + 3] & 0xc0) !== 0x80) return false
+      const code = ((b & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f)
+      if (code < 0x10000) return false // 过短编码
+      if (code > 0x10ffff) return false // 超过 Unicode 最大码点
+      i += 4
+    } else {
+      // 不合法的 UTF-8 起始字节
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * 用一组编码尝试解码同一段字节，返回最佳结果
  * 用于二进制文件没有明确后缀的场景
  */
@@ -111,11 +163,48 @@ export function bestDecodingForBytes(
   bytes: Uint8Array,
   encodings: readonly string[] = DEFAULT_TEXT_ENCODINGS,
 ): { text: string; encoding: string; score: number } {
+  // 🚨 关键：先检测字节序列是否是合法 UTF-8。如果是，直接采用 UTF-8
+  // 不走打分——因为 GB18030/GBK/Big5 是 UTF-8 的超集，它们能"解"出看起来合理但
+  // 实际错误的"假中文"（例如把 "张三" 解成 "蔡玖空"），骗过所有基于字符范围的评分。
+  // 字节格式本身是最可靠的判据。
+  if (isValidUtf8Bytes(bytes)) {
+    try {
+      const decoder = new TextDecoder('UTF-8')
+      const text = decoder.decode(bytes).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+      if (text.trim().length > 0) {
+        return { text, encoding: 'UTF-8', score: scoreText(text) }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 检查 UTF-16 BOM（FF FE / FE FF），如果是就强制采用 UTF-16
+  if (bytes.length >= 2) {
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+      try {
+        const decoder = new TextDecoder('UTF-16LE')
+        const text = decoder.decode(bytes).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+        if (text.trim().length > 0) return { text, encoding: 'UTF-16LE', score: scoreText(text) }
+      } catch { /* fall through */ }
+    }
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+      try {
+        const decoder = new TextDecoder('UTF-16BE')
+        const text = decoder.decode(bytes).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+        if (text.trim().length > 0) return { text, encoding: 'UTF-16BE', score: scoreText(text) }
+      } catch { /* fall through */ }
+    }
+  }
+
+  // 否则走打分，挑出非 UTF-8 编码里的最佳
   let bestResult = ''
   let bestScore = 0
   let bestEncoding = ''
 
   for (const encoding of encodings) {
+    // 已经处理过 UTF-8/UTF-16 跳过
+    if (encoding === 'UTF-8' || encoding === 'UTF-16LE' || encoding === 'UTF-16BE') continue
     try {
       const decoder = new TextDecoder(encoding, { fatal: false })
       let text = decoder.decode(bytes)
