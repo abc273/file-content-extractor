@@ -115,21 +115,24 @@ export function scoreText(text: string): number {
  */
 export function isValidUtf8Bytes(bytes: Uint8Array): boolean {
   let i = 0
+  let trailingIncomplete = 0  // 末尾不完整字符的字节数（用于容忍截断）
   while (i < bytes.length) {
     const b = bytes[i]
     if (b < 0x80) {
       // ASCII 单字节
       i++
+      trailingIncomplete = 0
     } else if ((b & 0xe0) === 0xc0) {
       // 2 字节字符：110xxxxx 10xxxxxx
-      if (i + 1 >= bytes.length) return false
+      if (i + 1 >= bytes.length) { trailingIncomplete = 1; break }
       if ((bytes[i + 1] & 0xc0) !== 0x80) return false
       const code = ((b & 0x1f) << 6) | (bytes[i + 1] & 0x3f)
       if (code < 0x80) return false // 过短编码
       i += 2
+      trailingIncomplete = 0
     } else if ((b & 0xf0) === 0xe0) {
       // 3 字节字符：1110xxxx 10xxxxxx 10xxxxxx
-      if (i + 2 >= bytes.length) return false
+      if (i + 2 >= bytes.length) { trailingIncomplete = bytes.length - i; break }
       if ((bytes[i + 1] & 0xc0) !== 0x80) return false
       if ((bytes[i + 2] & 0xc0) !== 0x80) return false
       const code = ((b & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f)
@@ -137,9 +140,10 @@ export function isValidUtf8Bytes(bytes: Uint8Array): boolean {
       // UTF-16 surrogate 范围 (D800-DFFF) 不应该出现在 UTF-8 里
       if (code >= 0xd800 && code <= 0xdfff) return false
       i += 3
+      trailingIncomplete = 0
     } else if ((b & 0xf8) === 0xf0) {
       // 4 字节字符：11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
-      if (i + 3 >= bytes.length) return false
+      if (i + 3 >= bytes.length) { trailingIncomplete = bytes.length - i; break }
       if ((bytes[i + 1] & 0xc0) !== 0x80) return false
       if ((bytes[i + 2] & 0xc0) !== 0x80) return false
       if ((bytes[i + 3] & 0xc0) !== 0x80) return false
@@ -147,12 +151,15 @@ export function isValidUtf8Bytes(bytes: Uint8Array): boolean {
       if (code < 0x10000) return false // 过短编码
       if (code > 0x10ffff) return false // 超过 Unicode 最大码点
       i += 4
+      trailingIncomplete = 0
     } else {
-      // 不合法的 UTF-8 起始字节
+      // 不合法的 UTF-8 起始字节（不是连续字节 0x80-0xBF，也不是合法起始字节）
       return false
     }
   }
-  return true
+  // 允许末尾最多 3 字节不完整（4 字节字符理论上可能少 1-3 字节）
+  // 但中间不能有不完整（前面那个 trailingIncomplete 会被重置为 0）
+  return trailingIncomplete <= 3
 }
 
 /**
