@@ -8,16 +8,24 @@
  *    把控制字符、U+FFFD、BOM、连续控制序列、非 ASCII 比例都纳入考量。
  */
 
+/**
+ * 文本编码尝试顺序。
+ *
+ * 重要：UTF-8 必须放在中文编码（GB18030/GBK/Big5）之前。
+ * 因为这些中文编码是 UTF-8 的"超集"——它们能"解码"任何 UTF-8 字节序列，
+ * 输出看起来合理的中文字符（虽然内容是错的），会骗过乱码检测。
+ * 优先用 UTF-8 试，合法的 UTF-8 序列不会被 U+FFFD 替换，能正确判断。
+ */
 export const DEFAULT_TEXT_ENCODINGS = [
-  // 中文编码（优先）
+  // Unicode 必须先于中文编码（见上）
+  'UTF-8',
+  'UTF-16LE',
+  'UTF-16BE',
+  // 中文编码
   'GB18030',
   'GBK',
   'GB2312',
   'Big5',
-  // Unicode
-  'UTF-8',
-  'UTF-16LE',
-  'UTF-16BE',
   // 日韩
   'Shift-JIS',
   'EUC-JP',
