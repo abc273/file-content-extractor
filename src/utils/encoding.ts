@@ -85,7 +85,7 @@ export function containsGarbledText(text: string): boolean {
  */
 export function scoreText(text: string): number {
   if (!text || text.length === 0) return 0
-  const validChars = text.match(/[\x20-\x7E\u4E00-\u9FFF\u3040-\x30FF\uAC00-\uD7AF]/g) || []
+  const validChars = text.match(/[\x20-\x7E\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || []
   let score = validChars.length / text.length
 
   const chineseChars = text.match(/[\u4E00-\u9FFF]/g) || []
