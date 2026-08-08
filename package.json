@@ -1,6 +1,6 @@
 {
   "name": "@cat_tom/file-content-extractor",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "从 txt / docx / xlsx / pdf / md / 图片 中提取纯文本，内置多编码乱码处理。前端通用 TS 库，Vue/React/原生 JS 都能直接用。",
   "type": "module",
   "main": "./dist/file-content-extractor.cjs",
