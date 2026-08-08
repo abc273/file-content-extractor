@@ -20,15 +20,59 @@
 
 ## 安装
 
+> ⚠️ 包名是 **`@cat_tom/file-content-extractor`**（带 scope），不是裸名。
+
+库的解析引擎全部以 `peerDependencies` 声明，**npm 7+ 会自动装上**。按你要处理的格式挑：
+
+### 只处理 txt / md（最轻量）
+
 ```bash
-npm install file-content-extractor mammoth marked pdfjs-dist tesseract.js xlsx
-# 这些依赖在 package.json 里已声明为 external，使用方自己装
+npm install @cat_tom/file-content-extractor
 ```
+
+只装本库和 `marked`，可处理 `.txt` `.csv` `.md` `.markdown` 无后缀文件。
+
+### 加 Word / Excel / PDF / OCR
+
+按需要加装引擎：
+
+```bash
+# Word 文档（.docx）
+npm install @cat_tom/file-content-extractor mammoth
+
+# Excel（.xlsx / .xls）
+npm install @cat_tom/file-content-extractor xlsx
+
+# PDF
+npm install @cat_tom/file-content-extractor pdfjs-dist
+
+# 图片 OCR
+npm install @cat_tom/file-content-extractor tesseract.js
+```
+
+### 全格式
+
+```bash
+npm install @cat_tom/file-content-extractor \
+  mammoth \
+  xlsx \
+  pdfjs-dist \
+  tesseract.js
+```
+
+### 验证装好了
+
+```bash
+node -e "import('@cat_tom/file-content-extractor').then(m => console.log(typeof m.extractFileContent))"
+# 期望输出: function
+```
+
+> 用 pnpm / yarn 也一样，`pnpm add` / `yarn add` 同样能自动装 peer。
 
 ## 最小用法（任意 JS 框架）
 
 ```ts
-import { extractFileContent } from 'file-content-extractor'
+import { extractFileContent } from '@cat_tom/file-content-extractor'
 
 // 在 <input type="file"> 的 change 事件里：
 const file = e.target.files[0]
@@ -47,8 +91,8 @@ if (result.success) {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import FileContentExtractor, { extractFileContent } from 'file-content-extractor'
-import type { ExtractResult } from 'file-content-extractor'
+import FileContentExtractor, { extractFileContent } from '@cat_tom/file-content-extractor'
+import type { ExtractResult } from '@cat_tom/file-content-extractor'
 
 const text = ref('')
 const onResult = (r: ExtractResult) => {
@@ -65,7 +109,7 @@ const onResult = (r: ExtractResult) => {
 ## 批量
 
 ```ts
-import { extractFilesContent } from 'file-content-extractor'
+import { extractFilesContent } from '@cat_tom/file-content-extractor'
 
 const results = await extractFilesContent(files, { /* options */ }, 4)
 // 并发 4 个，结果按完成顺序追加
