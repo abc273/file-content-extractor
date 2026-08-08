@@ -1,0 +1,67 @@
+{
+  "name": "@cat_tom/file-content-extractor",
+  "version": "0.1.0",
+  "description": "从 txt / docx / xlsx / pdf / md / 图片 中提取纯文本，内置多编码乱码处理。前端通用 TS 库，Vue/React/原生 JS 都能直接用。",
+  "type": "module",
+  "main": "./dist/file-content-extractor.cjs",
+  "module": "./dist/file-content-extractor.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/file-content-extractor.js",
+      "require": "./dist/file-content-extractor.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:lib": "vue-tsc --noEmit && vite build --mode lib",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --noEmit"
+  },
+  "keywords": [
+    "file",
+    "extract",
+    "txt",
+    "docx",
+    "pdf",
+    "markdown",
+    "ocr",
+    "encoding",
+    "no-garbled"
+  ],
+  "author": "cat_tom",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.13.9",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "mammoth": "^1.6.0",
+    "marked": "^15.0.7",
+    "pdfjs-dist": "^3.11.174",
+    "tesseract.js": "^6.0.0",
+    "typescript": "~5.8.0",
+    "vite": "^6.2.1",
+    "vue": "^3.5.13",
+    "vue-tsc": "^2.2.8",
+    "xlsx": "^0.18.5"
+  },
+  "peerDependencies": {
+    "mammoth": "^1.6.0",
+    "marked": "^15.0.7",
+    "pdfjs-dist": "^3.11.174",
+    "tesseract.js": "^6.0.0",
+    "xlsx": "^0.18.5",
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  }
+}

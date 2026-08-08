@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.vite/
+
+# 凭证文件，绝不能 commit
+.npmrc
+.env
+.env.local
